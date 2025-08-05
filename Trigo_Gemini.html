@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Trigonometry Explorer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-light: #f7fafc;
+            --text-light: #2d3748;
+            --border-light: #e2e8f0;
+            --primary-light: #4299e1;
+            --bg-dark: #1a202c;
+            --text-dark: #e2e8f0;
+            --border-dark: #4a5568;
+            --primary-dark: #63b3ed;
+        }
+        html.light {
+            --bg-color: var(--bg-light);
+            --text-color: var(--text-light);
+            --border-color: var(--border-light);
+            --primary-color: var(--primary-light);
+        }
+        html.dark {
+            --bg-color: var(--bg-dark);
+            --text-color: var(--text-dark);
+            --border-color: var(--border-dark);
+            --primary-color: var(--primary-dark);
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            transition: background-color 0.3s, color 0.3s;
+        }
+        .card {
+            background-color: var(--bg-color);
+            border: 1px solid var(--border-color);
+            transition: background-color 0.3s, border-color 0.3s;
+        }
+        .slider-thumb::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: var(--primary-color);
+            cursor: pointer;
+            border-radius: 50%;
+            margin-top: -6px;
+        }
+        .slider-thumb::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            background: var(--primary-color);
+            cursor: pointer;
+            border-radius: 50%;
+        }
+        .toast {
+            visibility: hidden;
+            min-width: 250px;
+            background-color: #ef4444;
+            color: #fff;
+            text-align: center;
+            border-radius: 8px;
+            padding: 16px;
+            position: fixed;
+            z-index: 100;
+            left: 50%;
+            transform: translateX(-50%);
+            bottom: 30px;
+            opacity: 0;
+            transition: opacity 0.5s, visibility 0.5s, bottom 0.5s;
+        }
+        .toast.show {
+            visibility: visible;
+            opacity: 1;
+            bottom: 50px;
+        }
+        /* Ensure canvas containers have a defined aspect ratio */
+        #unitCircleContainer {
+            height: 500px; /* Give a fixed height for a larger circle */
+        }
+        #graphContainer {
+            height: 250px;
+        }
+    </style>
+</head>
+<body class="antialiased">
+    <div class="container mx-auto p-4 md:p-8">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-800 dark:text-gray-200">Interactive Trigonometry Explorer</h1>
+            <p class="text-md text-gray-600 dark:text-gray-400 mt-2">Visualize trigonometric ratios on the unit circle and their graphs.</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-8">
+            <!-- Left Panel: Controls -->
+            <div class="lg:col-span-2 space-y-6">
+                <!-- Angle Controls -->
+                <div class="card p-6 rounded-xl shadow-md">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-semibold">Angle Control</h2>
+                        <div class="flex items-center space-x-2">
+                            <span>DEG</span>
+                            <label for="unitToggle" class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="unitToggle" class="sr-only peer">
+                                <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                            </label>
+                            <span>RAD</span>
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label for="angleSlider" id="angleLabel" class="block mb-2 text-sm font-medium">Angle (θ): 0°</label>
+                        <input id="angleSlider" type="range" min="0" max="360" value="0" step="0.1" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700 slider-thumb">
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <button id="playPauseBtn" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-lg transition">Play</button>
+                        <button id="resetBtn" class="w-full bg-gray-500 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded-lg transition">Reset</button>
+                    </div>
+                </div>
+
+                <!-- Ratio Toggles -->
+                <div class="card p-6 rounded-xl shadow-md">
+                    <h2 class="text-xl font-semibold mb-4">Toggle Ratios</h2>
+                    <div class="grid grid-cols-2 gap-4">
+                        <!-- sin, cos, tan -->
+                        <div class="space-y-3">
+                            <label class="flex items-center space-x-3 cursor-pointer">
+                                <input type="checkbox" id="sinToggle" class="form-checkbox h-5 w-5 text-red-500 rounded" checked data-color="#ef4444">
+                                <span class="font-medium" style="color:#ef4444">sin(θ)</span>
+                            </label>
+                            <label class="flex items-center space-x-3 cursor-pointer">
+                                <input type="checkbox" id="cosToggle" class="form-checkbox h-5 w-5 text-blue-500 rounded" checked data-color="#3b82f6">
+                                <span class="font-medium" style="color:#3b82f6">cos(θ)</span>
+                            </label>
+                            <label class="flex items-center space-x-3 cursor-pointer">
+                                <input type="checkbox" id="tanToggle" class="form-checkbox h-5 w-5 text-green-500 rounded" checked data-color="#22c55e">
+                                <span class="font-medium" style="color:#22c55e">tan(θ)</span>
+                            </label>
+                        </div>
+                        <!-- csc, sec, cot -->
+                        <div class="space-y-3">
+                            <label class="flex items-center space-x-3 cursor-pointer">
+                                <input type="checkbox" id="cscToggle" class="form-checkbox h-5 w-5 text-purple-500 rounded" data-color="#a855f7">
+                                <span class="font-medium" style="color:#a855f7">csc(θ)</span>
+                            </label>
+                            <label class="flex items-center space-x-3 cursor-pointer">
+                                <input type="checkbox" id="secToggle" class="form-checkbox h-5 w-5 text-yellow-500 rounded" data-color="#eab308">
+                                <span class="font-medium" style="color:#eab308">sec(θ)</span>
+                            </label>
+                            <label class="flex items-center space-x-3 cursor-pointer">
+                                <input type="checkbox" id="cotToggle" class="form-checkbox h-5 w-5 text-pink-500 rounded" data-color="#ec4899">
+                                <span class="font-medium" style="color:#ec4899">cot(θ)</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Values Table -->
+                <div class="card p-6 rounded-xl shadow-md">
+                    <h2 class="text-xl font-semibold mb-4">Ratio Values</h2>
+                    <div id="valuesTable" class="space-y-2 text-sm">
+                        <!-- Dynamic values will be injected here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel: Visualizations -->
+            <div class="lg:col-span-3 space-y-8">
+                <div id="unitCircleContainer" class="card p-4 rounded-xl shadow-md">
+                    <canvas id="unitCircleCanvas"></canvas>
+                </div>
+                <div id="graphContainer" class="card p-4 rounded-xl shadow-md">
+                    <canvas id="graphCanvas"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Toast Notification -->
+        <div id="toast" class="toast"></div>
+        
+        <!-- Theme Toggle -->
+        <div class="fixed bottom-4 right-4">
+            <button id="themeToggle" class="w-12 h-12 bg-gray-200 dark:bg-gray-700 rounded-full flex items-center justify-center shadow-lg focus:outline-none">
+                <svg id="theme-icon-light" class="w-6 h-6 text-yellow-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                <svg id="theme-icon-dark" class="w-6 h-6 text-blue-400 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- DOM Elements ---
+            const angleSlider = document.getElementById('angleSlider');
+            const angleLabel = document.getElementById('angleLabel');
+            const unitToggle = document.getElementById('unitToggle');
+            const playPauseBtn = document.getElementById('playPauseBtn');
+            const resetBtn = document.getElementById('resetBtn');
+            const valuesTable = document.getElementById('valuesTable');
+            const toast = document.getElementById('toast');
+            const themeToggle = document.getElementById('themeToggle');
+            const themeIconLight = document.getElementById('theme-icon-light');
+            const themeIconDark = document.getElementById('theme-icon-dark');
+
+            // --- Canvas Setup ---
+            const unitCircleCanvas = document.getElementById('unitCircleCanvas');
+            const graphCanvas = document.getElementById('graphCanvas');
+            const ucCtx = unitCircleCanvas.getContext('2d');
+            const gCtx = graphCanvas.getContext('2d');
+
+            // --- State ---
+            let angle = 0; // in degrees
+            let isPlaying = false;
+            let animationFrameId;
+            const state = {
+                isRadians: false,
+                ratios: {
+                    sin: { visible: true, color: '#ef4444' },
+                    cos: { visible: true, color: '#3b82f6' },
+                    tan: { visible: true, color: '#22c55e' },
+                    csc: { visible: false, color: '#a855f7' },
+                    sec: { visible: false, color: '#eab308' },
+                    cot: { visible: false, color: '#ec4899' },
+                }
+            };
+            
+            // --- Utility Functions ---
+            const degToRad = d => d * Math.PI / 180;
+            const radToDeg = r => r * 180 / Math.PI;
+
+            // --- Toast Notification ---
+            let toastTimeout;
+            function showToast(message) {
+                if (toastTimeout) clearTimeout(toastTimeout);
+                toast.textContent = message;
+                toast.classList.add('show');
+                toastTimeout = setTimeout(() => {
+                    toast.classList.remove('show');
+                }, 3000);
+            }
+
+            // --- Canvas Resizing ---
+            function resizeCanvases() {
+                const dpr = window.devicePixelRatio || 1;
+
+                // Unit Circle Canvas
+                const ucRect = unitCircleCanvas.parentElement.getBoundingClientRect();
+                unitCircleCanvas.width = ucRect.width * dpr;
+                unitCircleCanvas.height = ucRect.height * dpr;
+                ucCtx.scale(dpr, dpr);
+
+                // Graph Canvas
+                const gRect = graphCanvas.parentElement.getBoundingClientRect();
+                graphCanvas.width = gRect.width * dpr;
+                graphCanvas.height = gRect.height * dpr;
+                gCtx.scale(dpr, dpr);
+
+                drawAll();
+            }
+
+            // --- Drawing Functions ---
+            function drawAll() {
+                drawUnitCircle();
+                drawGraphs();
+                updateValuesTable();
+            }
+
+            function drawUnitCircle() {
+                const { width, height } = unitCircleCanvas.getBoundingClientRect();
+                ucCtx.clearRect(0, 0, width, height);
+
+                const centerX = width / 2;
+                const centerY = height / 2;
+                const radius = Math.min(width, height) * 0.45; // Increased radius
+                const rad = degToRad(angle);
+                const cosA = Math.cos(rad);
+                const sinA = Math.sin(rad);
+                
+                const x = centerX + radius * cosA;
+                const y = centerY - radius * sinA;
+
+                const theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+                const gridColor = theme === 'dark' ? '#4a5568' : '#e2e8f0';
+                const textColor = theme === 'dark' ? '#cbd5e1' : '#4a5568';
+                const mainCircleColor = theme === 'dark' ? '#e2e8f0' : '#2d3748';
+                const quadrantFill = 'rgba(66, 153, 225, 0.1)';
+                const constructionLineColor = 'rgba(128, 128, 128, 0.7)';
+
+                // Draw Quadrant Highlight
+                ucCtx.fillStyle = quadrantFill;
+                const quadrant = Math.floor(angle / 90) % 4;
+                ucCtx.beginPath();
+                ucCtx.moveTo(centerX, centerY);
+                if (quadrant === 0) ucCtx.rect(centerX, 0, width/2, height/2);
+                else if (quadrant === 1) ucCtx.rect(0, 0, width/2, height/2);
+                else if (quadrant === 2) ucCtx.rect(0, height/2, width/2, height/2);
+                else if (quadrant === 3) ucCtx.rect(centerX, height/2, width/2, height/2);
+                ucCtx.fill();
+
+                // Draw axes
+                ucCtx.strokeStyle = gridColor;
+                ucCtx.lineWidth = 1;
+                ucCtx.beginPath();
+                ucCtx.moveTo(0, centerY); ucCtx.lineTo(width, centerY);
+                ucCtx.moveTo(centerX, 0); ucCtx.lineTo(centerX, height);
+                ucCtx.stroke();
+
+                // Draw unit circle
+                ucCtx.strokeStyle = mainCircleColor;
+                ucCtx.lineWidth = 2;
+                ucCtx.beginPath();
+                ucCtx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+                ucCtx.stroke();
+                
+                // Draw angle arc
+                ucCtx.fillStyle = 'rgba(66, 153, 225, 0.2)';
+                ucCtx.beginPath();
+                ucCtx.moveTo(centerX, centerY);
+                ucCtx.arc(centerX, centerY, radius * 0.3, 0, -rad, true);
+                ucCtx.closePath();
+                ucCtx.fill();
+
+                // Draw angle label
+                ucCtx.fillStyle = textColor;
+                ucCtx.font = '14px Inter';
+                ucCtx.textAlign = 'center';
+                ucCtx.textBaseline = 'middle';
+                ucCtx.fillText('θ', centerX + radius * 0.4 * Math.cos(rad / 2), centerY - radius * 0.4 * Math.sin(rad / 2));
+                
+                // Display angle value in degrees
+                ucCtx.font = 'bold 14px Inter';
+                ucCtx.fillText(`${angle.toFixed(1)}°`, centerX + radius * 0.6 * Math.cos(rad / 2), centerY - radius * 0.6 * Math.sin(rad / 2));
+
+
+                // Draw Radius (as a thin line)
+                ucCtx.strokeStyle = mainCircleColor;
+                ucCtx.lineWidth = 1;
+                ucCtx.beginPath();
+                ucCtx.moveTo(centerX, centerY);
+                ucCtx.lineTo(x, y);
+                ucCtx.stroke();
+
+                // --- Draw Ratio Construction Lines ---
+                ucCtx.lineWidth = 3;
+                ucCtx.font = 'bold 12px Inter';
+
+                // --- tan(θ) and sec(θ) construction ---
+                if (state.ratios.tan.visible || state.ratios.sec.visible) {
+                    if (Math.abs(cosA) > 1e-9) {
+                        const tanA = sinA / cosA;
+                        const tanY = centerY - radius * tanA;
+                        const endpointX = centerX + radius;
+                        const endpointY = tanY;
+                        
+                        // Tangent line at x=1
+                        ucCtx.strokeStyle = constructionLineColor;
+                        ucCtx.lineWidth = 1;
+                        ucCtx.setLineDash([2, 3]);
+                        ucCtx.beginPath();
+                        ucCtx.moveTo(endpointX, 0);
+                        ucCtx.lineTo(endpointX, height);
+                        ucCtx.stroke();
+                        
+                        // Dotted line from P to the endpoint
+                        ucCtx.beginPath();
+                        ucCtx.moveTo(x, y);
+                        ucCtx.lineTo(endpointX, endpointY);
+                        ucCtx.stroke();
+                        ucCtx.setLineDash([]);
+                        
+                        // tan(θ) line
+                        if (state.ratios.tan.visible) {
+                            ucCtx.strokeStyle = state.ratios.tan.color;
+                            ucCtx.lineWidth = 3;
+                            ucCtx.beginPath();
+                            ucCtx.moveTo(endpointX, centerY);
+                            ucCtx.lineTo(endpointX, endpointY);
+                            ucCtx.stroke();
+                        }
+                        
+                        // sec(θ) line
+                        if (state.ratios.sec.visible) {
+                            ucCtx.strokeStyle = state.ratios.sec.color;
+                            ucCtx.lineWidth = 3;
+                            ucCtx.beginPath();
+                            ucCtx.moveTo(centerX, centerY);
+                            ucCtx.lineTo(endpointX, endpointY);
+                            ucCtx.stroke();
+                        }
+                    }
+                }
+
+                // --- cot(θ) and csc(θ) construction ---
+                if (state.ratios.cot.visible || state.ratios.csc.visible) {
+                    if (Math.abs(sinA) > 1e-9) {
+                        const cotA = cosA / sinA;
+                        const endpointX = centerX + radius * cotA;
+                        const endpointY = centerY - radius;
+                        
+                        // Cotangent line at y=1
+                        ucCtx.strokeStyle = constructionLineColor;
+                        ucCtx.lineWidth = 1;
+                        ucCtx.setLineDash([2, 3]);
+                        ucCtx.beginPath();
+                        ucCtx.moveTo(0, endpointY);
+                        ucCtx.lineTo(width, endpointY);
+                        ucCtx.stroke();
+
+                        // Dotted line from P to the endpoint
+                        ucCtx.beginPath();
+                        ucCtx.moveTo(x, y);
+                        ucCtx.lineTo(endpointX, endpointY);
+                        ucCtx.stroke();
+                        ucCtx.setLineDash([]);
+
+                        // cot(θ) line
+                        if (state.ratios.cot.visible) {
+                            ucCtx.strokeStyle = state.ratios.cot.color;
+                            ucCtx.lineWidth = 3;
+                            ucCtx.beginPath();
+                            ucCtx.moveTo(centerX, endpointY);
+                            ucCtx.lineTo(endpointX, endpointY);
+                            ucCtx.stroke();
+                        }
+
+                        // csc(θ) line
+                        if (state.ratios.csc.visible) {
+                            ucCtx.strokeStyle = state.ratios.csc.color;
+                            ucCtx.lineWidth = 3;
+                            ucCtx.beginPath();
+                            ucCtx.moveTo(centerX, centerY);
+                            ucCtx.lineTo(endpointX, endpointY);
+                            ucCtx.stroke();
+                        }
+                    }
+                }
+
+                // --- sin(θ) and cos(θ) ---
+                // sin(θ)
+                if (state.ratios.sin.visible) {
+                    ucCtx.strokeStyle = state.ratios.sin.color;
+                    ucCtx.lineWidth = 3;
+                    ucCtx.beginPath();
+                    ucCtx.moveTo(x, y);
+                    ucCtx.lineTo(x, centerY);
+                    ucCtx.stroke();
+                }
+                // cos(θ)
+                if (state.ratios.cos.visible) {
+                    ucCtx.strokeStyle = state.ratios.cos.color;
+                    ucCtx.lineWidth = 3;
+                    ucCtx.beginPath();
+                    ucCtx.moveTo(x, y);
+                    ucCtx.lineTo(centerX, y);
+                    ucCtx.stroke();
+                }
+
+                // Draw point P
+                ucCtx.fillStyle = mainCircleColor;
+                ucCtx.beginPath();
+                ucCtx.arc(x, y, 5, 0, 2 * Math.PI);
+                ucCtx.fill();
+                ucCtx.fillText('P', x + 8, y - 8);
+            }
+
+            function drawGraphs() {
+                const { width, height } = graphCanvas.getBoundingClientRect();
+                gCtx.clearRect(0, 0, width, height);
+
+                const theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+                const gridColor = theme === 'dark' ? '#4a5568' : '#e2e8f0';
+                const textColor = theme === 'dark' ? '#cbd5e1' : '#4a5568';
+                const axisColor = theme === 'dark' ? '#e2e8f0' : '#2d3748';
+
+                const padding = 40;
+                const graphWidth = width - padding * 2;
+                const graphHeight = height - padding * 2;
+                const originX = padding;
+                const originY = padding + graphHeight / 2;
+                const yRange = 5; // y-axis from -2.5 to 2.5
+
+                // Draw axes
+                gCtx.strokeStyle = axisColor;
+                gCtx.lineWidth = 1;
+                gCtx.beginPath();
+                gCtx.moveTo(padding, padding / 2); gCtx.lineTo(padding, height - padding / 2);
+                gCtx.moveTo(padding, originY); gCtx.lineTo(width - padding, originY);
+                gCtx.stroke();
+
+                // Draw Y-axis labels
+                gCtx.fillStyle = textColor;
+                gCtx.font = '12px Inter';
+                gCtx.textAlign = 'right';
+                gCtx.textBaseline = 'middle';
+                for(let i = -2; i <= 2; i++) {
+                    if (i === 0) continue;
+                    gCtx.fillText(i.toString(), padding - 8, originY - (i * graphHeight / yRange));
+                }
+                
+                // Draw X-axis labels
+                gCtx.textAlign = 'center';
+                gCtx.textBaseline = 'top';
+                const xTicks = state.isRadians ? [0, Math.PI/2, Math.PI, 3*Math.PI/2, 2*Math.PI] : [0, 90, 180, 270, 360];
+                const xLabels = state.isRadians ? ['0', 'π/2', 'π', '3π/2', '2π'] : ['0°', '90°', '180°', '270°', '360°'];
+                
+                xTicks.forEach((tick, i) => {
+                    const xPos = originX + (tick / (state.isRadians ? 2*Math.PI : 360)) * graphWidth;
+                    gCtx.fillText(xLabels[i], xPos, originY + 8);
+                    gCtx.strokeStyle = gridColor;
+                    gCtx.beginPath();
+                    gCtx.moveTo(xPos, padding / 2); gCtx.lineTo(xPos, height - padding / 2);
+                    gCtx.stroke();
+                });
+
+                // Plot functions
+                gCtx.lineWidth = 2;
+                gCtx.save();
+                gCtx.rect(padding, 0, graphWidth, height);
+                gCtx.clip();
+
+                for (const ratio in state.ratios) {
+                    if (state.ratios[ratio].visible) {
+                        gCtx.strokeStyle = state.ratios[ratio].color;
+                        gCtx.beginPath();
+                        let firstPoint = true;
+
+                        for (let i = 0; i <= graphWidth; i++) {
+                            const radVal = (i / graphWidth) * 2 * Math.PI; // Corrected angle calculation
+                            let yVal;
+
+                            switch (ratio) {
+                                case 'sin': yVal = Math.sin(radVal); break;
+                                case 'cos': yVal = Math.cos(radVal); break;
+                                case 'tan': yVal = Math.tan(radVal); break;
+                                case 'csc': yVal = 1 / Math.sin(radVal); break;
+                                case 'sec': yVal = 1 / Math.cos(radVal); break;
+                                case 'cot': yVal = 1 / Math.tan(radVal); break;
+                            }
+
+                            if (isFinite(yVal) && Math.abs(yVal) < yRange * 2) {
+                                const plotX = originX + i;
+                                const plotY = originY - (yVal * graphHeight / yRange);
+                                if (firstPoint) {
+                                    gCtx.moveTo(plotX, plotY);
+                                    firstPoint = false;
+                                } else {
+                                    gCtx.lineTo(plotX, plotY);
+                                }
+                            } else {
+                                firstPoint = true;
+                            }
+                        }
+                        gCtx.stroke();
+                    }
+                }
+                gCtx.restore();
+
+                // Draw current angle indicator
+                const currentX = originX + (angle / 360) * graphWidth;
+                gCtx.strokeStyle = 'rgba(128, 128, 128, 0.5)';
+                gCtx.lineWidth = 1;
+                gCtx.setLineDash([5, 5]);
+                gCtx.beginPath();
+                gCtx.moveTo(currentX, 0); gCtx.lineTo(currentX, height);
+                gCtx.stroke();
+                gCtx.setLineDash([]);
+
+                // Draw dots on curves
+                const rad = degToRad(angle);
+                for (const ratio in state.ratios) {
+                    if (state.ratios[ratio].visible) {
+                        let yVal;
+                        switch (ratio) {
+                            case 'sin': yVal = Math.sin(rad); break;
+                            case 'cos': yVal = Math.cos(rad); break;
+                            case 'tan': yVal = Math.tan(rad); break;
+                            case 'csc': yVal = 1 / Math.sin(rad); break;
+                            case 'sec': yVal = 1 / Math.cos(rad); break;
+                            case 'cot': yVal = 1 / Math.tan(rad); break;
+                        }
+                        if (isFinite(yVal) && Math.abs(yVal) < yRange * 2) {
+                            const plotY = originY - (yVal * graphHeight / yRange);
+                            gCtx.fillStyle = state.ratios[ratio].color;
+                            gCtx.beginPath();
+                            gCtx.arc(currentX, plotY, 5, 0, 2 * Math.PI);
+                            gCtx.fill();
+                        }
+                    }
+                }
+            }
+
+            // --- UI Update Functions ---
+            function updateAngleUI() {
+                const displayAngle = state.isRadians ? degToRad(angle).toFixed(3) : angle.toFixed(1);
+                const displayUnit = state.isRadians ? 'rad' : '°';
+                angleLabel.textContent = `Angle (θ): ${displayAngle}${displayUnit}`;
+                if (!state.isRadians) {
+                    angleSlider.value = angle;
+                }
+            }
+            
+            function updateValuesTable() {
+                const rad = degToRad(angle);
+                let html = '';
+                const undefinedAngles = {
+                    tan: [90, 270],
+                    csc: [0, 180, 360],
+                    sec: [90, 270],
+                    cot: [0, 180, 360]
+                };
+
+                for (const ratio in state.ratios) {
+                    if (state.ratios[ratio].visible) {
+                        let value;
+                        let isUndefined = false;
+                        // Use a small epsilon for floating point comparisons
+                        const isCloseTo = (a, b) => Math.abs(a - b) < 0.001;
+                        
+                        const checkUndefined = undefinedAngles[ratio]?.some(undefAngle => isCloseTo(angle % 360, undefAngle));
+
+                        if (checkUndefined) {
+                             isUndefined = true;
+                        } else {
+                            switch (ratio) {
+                                case 'sin': value = Math.sin(rad); break;
+                                case 'cos': value = Math.cos(rad); break;
+                                case 'tan': value = Math.tan(rad); break;
+                                case 'csc': value = 1 / Math.sin(rad); break;
+                                case 'sec': value = 1 / Math.cos(rad); break;
+                                case 'cot': value = 1 / Math.tan(rad); break;
+                            }
+                        }
+                        
+                        const displayValue = isUndefined ? 'undefined' : value.toFixed(4);
+                        const signClass = isUndefined ? 'text-gray-500' : (value >= 0 ? 'text-green-500' : 'text-red-500');
+
+                        html += `
+                            <div class="flex justify-between items-center">
+                                <span class="font-semibold" style="color:${state.ratios[ratio].color};">${ratio}(θ)</span>
+                                <span class="font-mono ${signClass}">${displayValue}</span>
+                            </div>
+                        `;
+                        
+                        if (isUndefined && !toast.classList.contains('show')) {
+                            showToast(`${ratio}(${angle.toFixed(0)}°) is undefined.`);
+                        }
+                    }
+                }
+                valuesTable.innerHTML = html || '<p class="text-gray-500 dark:text-gray-400">Enable a ratio to see its value.</p>';
+            }
+
+            // --- Animation ---
+            function animate() {
+                if (!isPlaying) return;
+                angle = (angle + 0.5) % 360;
+                updateAngleUI();
+                drawAll();
+                animationFrameId = requestAnimationFrame(animate);
+            }
+
+            // --- Event Listeners ---
+            angleSlider.addEventListener('input', e => {
+                angle = parseFloat(e.target.value);
+                updateAngleUI();
+                drawAll();
+            });
+
+            unitToggle.addEventListener('change', e => {
+                state.isRadians = e.target.checked;
+                angleSlider.min = state.isRadians ? 0 : 0;
+                angleSlider.max = state.isRadians ? (2 * Math.PI).toFixed(4) : 360;
+                angleSlider.step = state.isRadians ? '0.01' : '0.1';
+                updateAngleUI();
+                drawAll();
+            });
+
+            playPauseBtn.addEventListener('click', () => {
+                isPlaying = !isPlaying;
+                playPauseBtn.textContent = isPlaying ? 'Pause' : 'Play';
+                if (isPlaying) {
+                    animate();
+                } else {
+                    cancelAnimationFrame(animationFrameId);
+                }
+            });
+
+            resetBtn.addEventListener('click', () => {
+                angle = 0;
+                if (isPlaying) {
+                    isPlaying = false;
+                    playPauseBtn.textContent = 'Play';
+                    cancelAnimationFrame(animationFrameId);
+                }
+                updateAngleUI();
+                drawAll();
+            });
+
+            document.querySelectorAll('input[type="checkbox"][id$="Toggle"]').forEach(toggle => {
+                toggle.addEventListener('change', e => {
+                    const ratio = e.target.id.replace('Toggle', '');
+                    state.ratios[ratio].visible = e.target.checked;
+                    drawAll();
+                });
+            });
+
+            themeToggle.addEventListener('click', () => {
+                const html = document.documentElement;
+                html.classList.toggle('dark');
+                html.classList.toggle('light');
+                const isDark = html.classList.contains('dark');
+                themeIconLight.classList.toggle('hidden', isDark);
+                themeIconDark.classList.toggle('hidden', !isDark);
+                localStorage.setItem('theme', isDark ? 'dark' : 'light');
+                drawAll(); // Redraw with new theme colors
+            });
+
+            // --- Initialization ---
+            function init() {
+                // Set initial theme
+                const savedTheme = localStorage.getItem('theme');
+                if (savedTheme === 'dark' || (savedTheme === null && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                    document.documentElement.classList.add('dark');
+                    document.documentElement.classList.remove('light');
+                    themeIconLight.classList.add('hidden');
+                    themeIconDark.classList.remove('hidden');
+                }
+
+                resizeCanvases();
+                window.addEventListener('resize', resizeCanvases);
+                updateAngleUI();
+            }
+
+            init();
+        });
+    </script>
+</body>
+</html>
